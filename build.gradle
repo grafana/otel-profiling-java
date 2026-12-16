@@ -26,8 +26,4 @@ subprojects {
         ]
         pyroscopeVersion = rootProject.properties['pyroscope_version']
     }
-
-    repositories {
-        mavenCentral()
-    }
 }

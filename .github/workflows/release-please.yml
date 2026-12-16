@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Tag of the draft release to publish, e.g. v2.1.5
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -11,6 +17,7 @@ permissions:
 jobs:
   release-please:
     name: Run release-please
+    if: github.event_name == 'push'
     runs-on: ubuntu-x64
     permissions:
       id-token: write
@@ -35,7 +42,7 @@ jobs:
   publish:
     name: Publish Maven artifacts
     needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    if: ${{ !cancelled() && (needs.release-please.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
     runs-on: ubuntu-x64
     permissions:
       contents: write
@@ -55,7 +62,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.release-please.outputs.sha }}
+          ref: ${{ needs.release-please.outputs.sha || github.sha }}
           persist-credentials: false
 
       - name: Set up Java 8
@@ -87,7 +94,7 @@ jobs:
       - name: Upload GitHub release artifacts
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+          TAG_NAME: ${{ inputs.tag_name || needs.release-please.outputs.tag_name }}
         run: |
           gh release upload "$TAG_NAME" \
             otel-extension/build/libs/pyroscope-otel-javaagent-extension.jar \
@@ -97,8 +104,9 @@ jobs:
       - name: Publish GitHub release
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
-        run: gh release edit "$TAG_NAME" --draft=false
+          TAG_NAME: ${{ inputs.tag_name || needs.release-please.outputs.tag_name }}
+          TARGET_SHA: ${{ needs.release-please.outputs.sha || github.sha }}
+        run: gh release edit "$TAG_NAME" --target "$TARGET_SHA" --draft=false
 
       - name: Remove GPG Keyring
         if: always()
