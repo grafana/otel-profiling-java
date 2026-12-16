@@ -22,12 +22,9 @@ subprojects {
     ext {
         versions = [
                 opentelemetry              : "1.33.6",
+                opentelemetrySdk           : "1.41.0",
                 opentelemetryJavaagentAlpha: "1.33.6-alpha",
         ]
         pyroscopeVersion = rootProject.properties['pyroscope_version']
-    }
-
-    repositories {
-        mavenCentral()
     }
 }
